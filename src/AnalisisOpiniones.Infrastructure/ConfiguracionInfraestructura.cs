@@ -1,8 +1,10 @@
 using AnalisisOpiniones.Application;
 using AnalisisOpiniones.Application.Dimensiones;
 using AnalisisOpiniones.Application.Extraccion;
+using AnalisisOpiniones.Application.Hechos;
 using AnalisisOpiniones.Infrastructure.Dimensiones;
 using AnalisisOpiniones.Infrastructure.Extraccion;
+using AnalisisOpiniones.Infrastructure.Hechos;
 using Microsoft.Data.SqlClient;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -52,6 +54,13 @@ public static class ConfiguracionInfraestructura
         services.AddSingleton<IAlmacenDimensiones>(provider => new AlmacenDimensionesSql(
             cadenaConexion, carpetaCsv, provider.GetRequiredService<ILogger<AlmacenDimensionesSql>>()));
         services.AddSingleton<CargarDimensiones>();
+        return services;
+    }
+
+    public static IServiceCollection AgregarCargaHechos(this IServiceCollection services, IConfiguration configuration)
+    {
+        services.AddSingleton<IAlmacenHechos>(new AlmacenHechosSql(ObtenerCadenaConexion(configuration)));
+        services.AddSingleton<CargarHechos>();
         return services;
     }
 

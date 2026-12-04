@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using AnalisisOpiniones.Domain;
 using CsvHelper;
 using CsvHelper.Configuration;
 
@@ -34,8 +35,7 @@ internal sealed class DatosDimensionales
         if (!AgregarReferencia(_productos, origen, producto))
             ProductosSinId++;
 
-        if (!DateOnly.TryParseExact(fechaOriginal?.Trim(), "yyyy-MM-dd", CultureInfo.InvariantCulture,
-                DateTimeStyles.None, out var fecha))
+        if (!ValoresOpinion.IntentarFecha(fechaOriginal, out var fecha))
         {
             FechasInvalidas++;
             return;
@@ -50,7 +50,7 @@ internal sealed class DatosDimensionales
     private static bool AgregarReferencia(
         Dictionary<(string Origen, string Id), EntidadDimensional> entidades, string origen, string? idOriginal)
     {
-        var id = NormalizarId(idOriginal);
+        var id = ValoresOpinion.NormalizarId(idOriginal);
         if (id is null)
             return false;
 
@@ -84,7 +84,7 @@ internal sealed class DatosDimensionales
             while (await csv.ReadAsync())
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                var id = NormalizarId(csv.GetField(campoId));
+                var id = ValoresOpinion.NormalizarId(csv.GetField(campoId));
                 var nombre = Recortar(csv.GetField("Nombre"));
                 var detalle = Recortar(csv.GetField(campoDetalle));
                 if (id is null || nombre?.Length > 200 || detalle?.Length > longitudDetalle)
@@ -103,12 +103,6 @@ internal sealed class DatosDimensionales
         {
             throw new InvalidDataException($"CSV invalido en '{ruta}', cerca de la fila {csv.Parser.Row}.");
         }
-    }
-
-    private static string? NormalizarId(string? valor)
-    {
-        var id = Recortar(valor)?.ToUpperInvariant();
-        return id?.Length <= 100 ? id : null;
     }
 
     private static string? Recortar(string? valor) => string.IsNullOrWhiteSpace(valor) ? null : valor.Trim();
