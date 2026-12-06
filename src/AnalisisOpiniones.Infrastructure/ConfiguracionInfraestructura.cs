@@ -1,7 +1,9 @@
 using AnalisisOpiniones.Application;
+using AnalisisOpiniones.Application.Analitica;
 using AnalisisOpiniones.Application.Dimensiones;
 using AnalisisOpiniones.Application.Extraccion;
 using AnalisisOpiniones.Application.Hechos;
+using AnalisisOpiniones.Infrastructure.Analitica;
 using AnalisisOpiniones.Infrastructure.Dimensiones;
 using AnalisisOpiniones.Infrastructure.Extraccion;
 using AnalisisOpiniones.Infrastructure.Hechos;
@@ -14,6 +16,15 @@ namespace AnalisisOpiniones.Infrastructure;
 
 public static class ConfiguracionInfraestructura
 {
+    public static IServiceCollection AgregarAnalitica(this IServiceCollection services, IConfiguration configuration)
+    {
+        var conexion = new SqlConnectionStringBuilder(ObtenerCadenaConexion(configuration))
+        {
+            ApplicationIntent = ApplicationIntent.ReadOnly
+        };
+        return services.AddSingleton<IConsultasAnaliticas>(new ConsultasAnaliticasSql(conexion.ConnectionString));
+    }
+
     public static IServiceCollection AgregarInfraestructura(
         this IServiceCollection services,
         IConfiguration configuration)

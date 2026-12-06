@@ -10,6 +10,7 @@
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <ProjectReference Include="../../src/AnalisisOpiniones.Application/AnalisisOpiniones.Application.csproj" />
     <ProjectReference Include="../../src/AnalisisOpiniones.Infrastructure/AnalisisOpiniones.Infrastructure.csproj" />
+    <ProjectReference Include="../../src/AnalisisOpiniones.Api/AnalisisOpiniones.Api.csproj" ReferenceOutputAssembly="false" />
     <ProjectReference Include="../../src/AnalisisOpiniones.Worker/AnalisisOpiniones.Worker.csproj" ReferenceOutputAssembly="false" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
     <PackageReference Include="xunit" Version="2.9.3" />
