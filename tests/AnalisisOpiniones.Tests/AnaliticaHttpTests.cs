@@ -10,7 +10,7 @@ using Xunit;
 
 namespace AnalisisOpiniones.Tests;
 
-public sealed class AnaliticaHttpTests(ApiAnaliticaLocal api) : IClassFixture<ApiAnaliticaLocal>
+public sealed class AnaliticaHttpTests(SitioHttpLocal api) : IClassFixture<SitioHttpLocal>
 {
     private const string Base = "/api/v1/analitica";
     internal const string ConexionPruebas = "ETL_SQL_PRUEBAS";
@@ -196,7 +196,7 @@ public sealed class AnaliticaHttpTests(ApiAnaliticaLocal api) : IClassFixture<Ap
     public async Task Fallo_sql_devuelve_500_sin_detalles_internos()
     {
         const string cadena = "Server=tcp:127.0.0.1,1;Database=AnalisisOpinionesETL;Integrated Security=True;Connect Timeout=1;ConnectRetryCount=0";
-        await using var sinSql = await ApiAnaliticaLocal.IniciarAsync(cadena);
+        await using var sinSql = await SitioHttpLocal.IniciarApiAsync(cadena);
         using var respuesta = await sinSql.Cliente.GetAsync(Base + "/resumen");
         Assert.Equal(HttpStatusCode.InternalServerError, respuesta.StatusCode);
         Assert.Equal("application/problem+json", respuesta.Content.Headers.ContentType?.MediaType);
@@ -272,40 +272,50 @@ public sealed class AnaliticaHttpTests(ApiAnaliticaLocal api) : IClassFixture<Ap
     }
 }
 
-public sealed class ApiAnaliticaLocal : IAsyncLifetime, IAsyncDisposable
+public sealed class SitioHttpLocal : IAsyncLifetime, IAsyncDisposable
 {
+    private const string Api = "AnalisisOpiniones.Api";
+    private const string ConexionSql = "ConnectionStrings__AnalisisOpinionesETL";
     private Process? _proceso;
     public HttpClient Cliente { get; } = new() { Timeout = TimeSpan.FromSeconds(15) };
 
-    public static async Task<ApiAnaliticaLocal> IniciarAsync(string cadena)
+    public static Task<SitioHttpLocal> IniciarApiAsync(string cadena) =>
+        IniciarAsync(Path.Combine("src", Api), Api, ConexionSql, cadena);
+
+    public static Task<SitioHttpLocal> IniciarDashboardAsync(string origen) =>
+        IniciarAsync("dashboard", "AnalisisOpiniones.Dashboard", "Analitica__UrlApi", origen);
+
+    private static async Task<SitioHttpLocal> IniciarAsync(string carpeta, string proyecto, string ajuste, string valor)
     {
-        var api = new ApiAnaliticaLocal();
-        await api.IniciarProcesoAsync(cadena);
-        return api;
+        var sitio = new SitioHttpLocal();
+        await sitio.IniciarProcesoAsync(carpeta, proyecto, ajuste, valor);
+        return sitio;
     }
 
-    public Task InitializeAsync() => IniciarProcesoAsync(Environment.GetEnvironmentVariable(AnaliticaHttpTests.ConexionPruebas));
+    public Task InitializeAsync() => IniciarProcesoAsync(Path.Combine("src", Api), Api, ConexionSql,
+        Environment.GetEnvironmentVariable(AnaliticaHttpTests.ConexionPruebas));
     public Task DisposeAsync() => CerrarAsync();
     ValueTask IAsyncDisposable.DisposeAsync() => new(CerrarAsync());
 
-    private async Task IniciarProcesoAsync(string? cadena)
+    private async Task IniciarProcesoAsync(string carpeta, string proyecto, string ajuste, string? valor)
     {
         var raiz = new DirectoryInfo(AppContext.BaseDirectory);
         while (!File.Exists(Path.Combine(raiz.FullName, "AnalisisOpinionesClientes.sln")))
             raiz = raiz.Parent ?? throw new InvalidOperationException("No se encontro la solucion de pruebas.");
         var configuracion = new DirectoryInfo(AppContext.BaseDirectory).Parent!.Name;
-        var bin = Path.Combine(raiz.FullName, "src", "AnalisisOpiniones.Api", "bin", configuracion, "net8.0");
+        var directorio = Path.Combine(raiz.FullName, carpeta);
+        var bin = Path.Combine(directorio, "bin", configuracion, "net8.0");
         var opciones = new ProcessStartInfo(Environment.GetEnvironmentVariable("DOTNET_HOST_PATH") ?? "dotnet")
         {
-            WorkingDirectory = bin, UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true,
+            WorkingDirectory = directorio, UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true,
             CreateNoWindow = true
         };
-        opciones.ArgumentList.Add(Path.Combine(bin, "AnalisisOpiniones.Api.dll"));
+        opciones.ArgumentList.Add(Path.Combine(bin, proyecto + ".dll"));
         opciones.ArgumentList.Add("--urls=http://127.0.0.1:0");
         opciones.Environment["ASPNETCORE_ENVIRONMENT"] = "Development";
         opciones.Environment["Logging__LogLevel__Microsoft.Hosting.Lifetime"] = "Information";
-        if (cadena is not null)
-            opciones.Environment["ConnectionStrings__AnalisisOpinionesETL"] = cadena;
+        if (valor is not null)
+            opciones.Environment[ajuste] = valor;
         _proceso = Process.Start(opciones) ?? throw new InvalidOperationException("No se pudo iniciar la API.");
 
         try
@@ -322,7 +332,7 @@ public sealed class ApiAnaliticaLocal : IAsyncLifetime, IAsyncDisposable
                 _ = _proceso.StandardOutput.ReadToEndAsync();
                 return;
             }
-            throw new InvalidOperationException("La API termino antes de abrir su puerto local.");
+            throw new InvalidOperationException("El sitio termino antes de abrir su puerto local.");
         }
         catch
         {

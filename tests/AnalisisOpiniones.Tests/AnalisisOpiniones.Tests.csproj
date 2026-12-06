@@ -8,6 +8,7 @@
   </PropertyGroup>
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <ProjectReference Include="../../dashboard/AnalisisOpiniones.Dashboard.csproj" ReferenceOutputAssembly="false" />
     <ProjectReference Include="../../src/AnalisisOpiniones.Application/AnalisisOpiniones.Application.csproj" />
     <ProjectReference Include="../../src/AnalisisOpiniones.Infrastructure/AnalisisOpiniones.Infrastructure.csproj" />
     <ProjectReference Include="../../src/AnalisisOpiniones.Api/AnalisisOpiniones.Api.csproj" ReferenceOutputAssembly="false" />

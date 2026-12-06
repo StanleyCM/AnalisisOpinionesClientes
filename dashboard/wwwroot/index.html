@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="es">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#12233f">
+    <title>Análisis de Opiniones de Clientes</title>
+    <link rel="icon" href="data:,">
+    <link rel="stylesheet" href="/css/styles.css">
+    <script src="/js/vendor/chart.umd.4.5.1.min.js" defer></script>
+    <script src="/js/dashboard.js" defer></script>
+</head>
+<body>
+    <div class="layout">
+        <aside class="sidebar">
+            <a class="brand" href="#resumen">
+                <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>
+                <span>Opiniones<span class="brand-detail">Analítica de clientes</span></span>
+            </a>
+            <nav aria-label="Secciones del tablero">
+                <a href="#resumen" data-nav="resumen" aria-current="page"><span class="nav-icon" aria-hidden="true">▦</span> Resumen</a>
+                <a href="#productos" data-nav="productos"><span class="nav-icon" aria-hidden="true">▥</span> Productos</a>
+                <a href="#opiniones" data-nav="opiniones"><span class="nav-icon" aria-hidden="true">▤</span> Opiniones</a>
+            </nav>
+        </aside>
+
+        <main id="principal">
+            <header class="encabezado">
+                <div>
+                    <p class="ruta">Análisis de Opiniones de Clientes</p>
+                    <h1 id="titulo-seccion" tabindex="-1">Resumen general</h1>
+                    <p id="periodo" class="periodo" hidden></p>
+                </div>
+                <button id="imprimir" class="boton secundario" type="button" disabled>Imprimir / PDF</button>
+            </header>
+
+            <form id="formulario" class="filtros panel" novalidate>
+                <div class="filtros-titulo">
+                    <h2>Filtros</h2>
+                    <span id="numero-filtros" class="contador-filtros" hidden></span>
+                </div>
+                <div class="campos">
+                    <label>Fecha inicial<input type="date" name="fechaInicial" aria-describedby="error-filtro"></label>
+                    <label>Fecha final<input type="date" name="fechaFinal" aria-describedby="error-filtro"></label>
+                    <label>Fuente<select name="fuenteKey"><option value="">Todas las fuentes</option></select></label>
+                    <label>Producto<select name="productoKey"><option value="">Todos los productos</option></select></label>
+                    <label>Clasificación<select name="clasificacion"><option value="">Todas las clasificaciones</option></select></label>
+                </div>
+                <div class="filtros-acciones">
+                    <p id="error-filtro" role="alert" hidden></p>
+                    <button id="restablecer" type="button" class="boton texto">Restablecer</button>
+                    <button type="submit" class="boton primario">Aplicar filtros</button>
+                </div>
+            </form>
+
+            <div id="carga" class="estado panel" role="status"><strong>Cargando datos…</strong></div>
+            <div id="error" class="estado error panel" hidden>
+                <div role="alert"><strong>La consulta se interrumpió</strong><p id="mensaje-error"></p></div>
+                <button id="reintentar" type="button" class="boton secundario">Reintentar</button>
+            </div>
+            <div id="vacio" class="estado panel" role="status" hidden>
+                <strong>Sin resultados</strong><p>Prueba con otro período o cambia los filtros aplicados.</p>
+            </div>
+            <p id="anuncio" class="solo-lector" role="status"></p>
+
+            <div id="encabezado-impreso">
+                <p>Análisis de Opiniones de Clientes</p>
+                <h1 id="titulo-impreso"></h1>
+                <p id="filtros-impresos"></p>
+            </div>
+
+            <section id="resumen" class="seccion" aria-label="Resumen general" hidden>
+                <div class="kpis">
+                    <article class="kpi panel"><h2>Total de opiniones</h2><strong id="kpi-total">—</strong><p>Opiniones en el período filtrado</p></article>
+                    <article class="kpi panel"><h2>Puntuación promedio</h2><strong id="kpi-promedio">—</strong><p id="base-promedio"></p></article>
+                    <article class="kpi panel"><h2>Satisfacción por puntuación</h2><strong id="kpi-satisfaccion">—</strong><p id="base-satisfaccion"></p></article>
+                    <article class="kpi panel positivo"><h2>Positividad por sentimiento</h2><strong id="kpi-positividad">—</strong><p id="base-positividad"></p></article>
+                    <article class="kpi panel"><h2>Clientes identificados</h2><strong id="kpi-clientes">—</strong><p>Clientes distintos con opiniones</p></article>
+                    <article class="kpi panel"><h2>Productos evaluados</h2><strong id="kpi-productos">—</strong><p>Productos distintos con opiniones</p></article>
+                </div>
+
+                <div class="graficos">
+                    <article class="panel grafico ancho">
+                        <header><h2>Evolución de opiniones</h2><p id="meses"></p></header>
+                        <div class="lienzo"><canvas id="grafico-volumen" role="img" aria-label="Cantidad de opiniones por mes"></canvas><p class="sin-grafico" hidden>Sin datos para graficar</p></div>
+                    </article>
+                    <article class="panel grafico">
+                        <header><h2>Sentimientos</h2><p>Distribución por clasificación</p></header>
+                        <div class="lienzo dona"><canvas id="grafico-sentimientos" role="img" aria-label="Distribución de sentimientos"></canvas><p class="sin-grafico" hidden>Sin datos para graficar</p></div>
+                        <ul id="leyenda-sentimientos" class="leyenda"></ul>
+                    </article>
+                    <article class="panel grafico ancho">
+                        <header><h2>Satisfacción y positividad</h2><p>Porcentaje mensual según la base de cada indicador</p></header>
+                        <div class="lienzo"><canvas id="grafico-metricas" role="img" aria-label="Satisfacción por puntuación y positividad por sentimiento por mes"></canvas><p class="sin-grafico" hidden>Sin datos para graficar</p></div>
+                    </article>
+                    <article class="panel grafico">
+                        <header><h2>Opiniones por fuente</h2></header>
+                        <div class="lienzo"><canvas id="grafico-fuentes" role="img" aria-label="Cantidad de opiniones por fuente"></canvas><p class="sin-grafico" hidden>Sin datos para graficar</p></div>
+                    </article>
+                    <article class="panel grafico ancho">
+                        <header><h2>Cobertura de puntuación</h2><p id="cobertura"></p></header>
+                        <div class="lienzo compacto"><canvas id="grafico-cobertura" role="img" aria-label="Opiniones con puntuación y sin puntuación"></canvas><p class="sin-grafico" hidden>Sin datos para graficar</p></div>
+                    </article>
+                </div>
+            </section>
+
+            <section id="productos" class="seccion" aria-label="Análisis de productos" hidden>
+                <div class="graficos productos-graficos">
+                    <article class="panel grafico">
+                        <header><h2>Top 10 por volumen</h2><p>Productos con más opiniones</p></header>
+                        <div class="lienzo alto"><canvas id="grafico-top" role="img" aria-label="Diez productos con más opiniones"></canvas><p class="sin-grafico" hidden>Sin datos para graficar</p></div>
+                    </article>
+                    <article class="panel grafico">
+                        <header><h2>Satisfacción y positividad por producto</h2><p>Los mismos productos, ordenados por volumen</p></header>
+                        <div class="lienzo alto"><canvas id="grafico-producto-metricas" role="img" aria-label="Satisfacción y positividad para los diez productos con más opiniones"></canvas><p class="sin-grafico" hidden>Sin datos para graficar</p></div>
+                    </article>
+                    <article class="panel grafico">
+                        <header><h2>Sentimientos por producto</h2><p>Opiniones por clasificación en el top 10</p></header>
+                        <div class="lienzo alto"><canvas id="grafico-producto-sentimientos" role="img" aria-label="Sentimientos para los diez productos con más opiniones"></canvas><p class="sin-grafico" hidden>Sin datos para graficar</p></div>
+                    </article>
+                </div>
+                <article class="panel listado">
+                    <header class="listado-encabezado">
+                        <h2>Indicadores por producto</h2>
+                        <div class="orden">
+                            <label>Ordenar por<select id="orden-producto">
+                                <option value="opiniones">Total de opiniones</option>
+                                <option value="puntuacion">Puntuación promedio</option>
+                                <option value="satisfaccion">Satisfacción</option>
+                                <option value="positividad">Positividad</option>
+                                <option value="producto">Producto</option>
+                            </select></label>
+                            <label>Dirección<select id="direccion-producto">
+                                <option value="desc">Descendente</option>
+                                <option value="asc">Ascendente</option>
+                            </select></label>
+                        </div>
+                    </header>
+                    <div class="tabla-scroll" tabindex="0" role="region" aria-label="Tabla desplazable de productos">
+                        <table>
+                            <thead><tr><th scope="col">Producto e ID original</th><th scope="col">Origen</th><th scope="col">Opiniones</th><th scope="col">Positivas</th><th scope="col">Negativas</th><th scope="col">Neutras</th><th scope="col">Puntuación</th><th scope="col">Satisfacción</th><th scope="col">Positividad</th></tr></thead>
+                            <tbody id="filas-productos"></tbody>
+                        </table>
+                    </div>
+                    <footer class="paginacion" aria-label="Paginación de productos">
+                        <p id="pagina-productos"></p>
+                        <button type="button" class="boton secundario" data-seccion="productos" data-paso="-1">Anterior</button>
+                        <button type="button" class="boton secundario" data-seccion="productos" data-paso="1">Siguiente</button>
+                    </footer>
+                </article>
+            </section>
+
+            <section id="opiniones" class="seccion" aria-label="Consulta de opiniones" hidden>
+                <article class="panel listado">
+                    <header class="listado-encabezado"><h2>Opiniones procesadas</h2></header>
+                    <div class="tabla-scroll" tabindex="0" role="region" aria-label="Tabla desplazable de opiniones">
+                        <table class="tabla-opiniones">
+                            <thead><tr><th scope="col">Identificador</th><th scope="col">Fecha</th><th scope="col">Fuente</th><th scope="col">Producto</th><th scope="col">Comentario</th><th scope="col">Clasificación</th><th scope="col">Puntuación</th></tr></thead>
+                            <tbody id="filas-opiniones"></tbody>
+                        </table>
+                    </div>
+                    <footer class="paginacion" aria-label="Paginación de opiniones">
+                        <p id="pagina-opiniones"></p>
+                        <button type="button" class="boton secundario" data-seccion="opiniones" data-paso="-1">Anterior</button>
+                        <button type="button" class="boton secundario" data-seccion="opiniones" data-paso="1">Siguiente</button>
+                    </footer>
+                </article>
+            </section>
+        </main>
+    </div>
+</body>
+</html>
