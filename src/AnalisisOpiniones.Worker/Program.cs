@@ -3,27 +3,31 @@ using AnalisisOpiniones.Application.Dimensiones;
 using AnalisisOpiniones.Application.Extraccion;
 using AnalisisOpiniones.Application.Hechos;
 using AnalisisOpiniones.Infrastructure;
+using AnalisisOpiniones.Worker;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 
 const string opcionDimensiones = "--cargar-dimensiones";
 const string opcionHechos = "--cargar-facts";
+const string opcionSocialLocal = "--extraer-social-local";
 var cargarDimensiones = args.Contains(opcionDimensiones, StringComparer.OrdinalIgnoreCase);
 var cargarHechos = args.Contains(opcionHechos, StringComparer.OrdinalIgnoreCase);
-if (cargarDimensiones && cargarHechos)
+var extraerSocialLocal = args.Contains(opcionSocialLocal, StringComparer.OrdinalIgnoreCase);
+var opciones = new[] { opcionDimensiones, opcionHechos, opcionSocialLocal };
+if (new[] { cargarDimensiones, cargarHechos, extraerSocialLocal }.Count(activa => activa) > 1)
 {
-    Console.Error.WriteLine("Ejecuta --cargar-dimensiones y --cargar-facts por separado.");
+    Console.Error.WriteLine("Selecciona un modo de ejecucion por vez.");
     return 1;
 }
 
 var builder = Host.CreateApplicationBuilder(new HostApplicationBuilderSettings
 {
-    Args = args.Where(arg => !string.Equals(arg, opcionDimensiones, StringComparison.OrdinalIgnoreCase) &&
-                             !string.Equals(arg, opcionHechos, StringComparison.OrdinalIgnoreCase)).ToArray(),
+    Args = args.Where(arg => !opciones.Contains(arg, StringComparer.OrdinalIgnoreCase)).ToArray(),
     ContentRootPath = AppContext.BaseDirectory
 });
 
+string? rutaSocial = null;
 if (cargarHechos)
 {
     builder.Services.AgregarCargaHechos(builder.Configuration);
@@ -44,8 +48,11 @@ else
     }
     else
     {
+        if (extraerSocialLocal)
+            rutaSocial = Path.Combine(rutaCatalogos, "social_comments.csv");
         builder.Services.AgregarInfraestructura(builder.Configuration);
-        builder.Services.AgregarExtraccion(builder.Configuration, Path.Combine(rutaCatalogos, "surveys_part1.csv"));
+        builder.Services.AgregarExtraccion(builder.Configuration,
+            extraerSocialLocal ? null : Path.Combine(rutaCatalogos, "surveys_part1.csv"));
         builder.Services.AddSingleton<EjecutarExtraccion>();
     }
 }
@@ -67,6 +74,16 @@ try
     {
         await host.Services.GetRequiredService<CargarDimensiones>().EjecutarAsync(detener);
         return 0;
+    }
+
+    await using var servidorSocial = rutaSocial is null ? null : await FuenteSocialLocal.IniciarAsync(rutaSocial, detener);
+    if (servidorSocial is not null)
+    {
+        var configuracionSocial = builder.Configuration.GetSection("Fuentes:ComentariosSociales");
+        configuracionSocial["BaseUrl"] = servidorSocial.Urls.Single();
+        configuracionSocial["Endpoint"] = FuenteSocialLocal.Endpoint;
+        configuracionSocial["TokenBearer"] = null;
+        logger.LogInformation("Extrayendo comentarios sociales mediante el servidor HTTP local.");
     }
 
     var casoDeUso = host.Services.GetRequiredService<EjecutarExtraccion>();
@@ -93,6 +110,13 @@ catch (DbException exception)
 catch (InvalidOperationException exception) when (cargarHechos)
 {
     logger.LogError("No se completo la carga de hechos. {Detalle}", exception.Message);
+    return 1;
+}
+catch (Exception exception) when (extraerSocialLocal &&
+    exception is IOException or UnauthorizedAccessException or InvalidDataException or
+        Microsoft.VisualBasic.FileIO.MalformedLineException or System.Text.DecoderFallbackException)
+{
+    logger.LogError("No se completo la extraccion social local. {Tipo}", exception.GetType().Name);
     return 1;
 }
 catch (Exception exception) when (cargarDimensiones &&

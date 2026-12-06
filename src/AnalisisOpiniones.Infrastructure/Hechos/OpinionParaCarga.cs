@@ -7,17 +7,20 @@ internal sealed record OpinionParaCarga(
     long RegistroId, string OpinionId, DateOnly Fecha, string? ClienteId, string? ProductoId,
     string? Clasificacion, decimal? Puntaje)
 {
+    public bool ClasificacionEsOriginal { get; init; }
+    public bool TieneComentario { get; init; }
+
     internal static OpinionParaCarga? Transformar(
         long registroId, string? opinionOriginal, string? fechaOriginal, string? clienteOriginal,
-        string? productoOriginal, string? clasificacionOriginal, string? puntajeOriginal)
+        string? productoOriginal, string? clasificacionOriginal, string? puntajeOriginal, string? comentario = null)
     {
         var opinionId = ValoresOpinion.NormalizarId(opinionOriginal);
         var clienteId = ValoresOpinion.NormalizarId(clienteOriginal);
         var productoId = ValoresOpinion.NormalizarId(productoOriginal);
-        var clasificacion = string.IsNullOrWhiteSpace(clasificacionOriginal) ? null : clasificacionOriginal.Trim();
+        var clasificacion = ClasificadorSentimiento.ReconocerOriginal(clasificacionOriginal);
         if (opinionId is null || !ValoresOpinion.IntentarFecha(fechaOriginal, out var fecha) ||
             (clienteId is null && !string.IsNullOrWhiteSpace(clienteOriginal)) ||
-            (productoId is null && !string.IsNullOrWhiteSpace(productoOriginal)) || clasificacion?.Length > 30)
+            (productoId is null && !string.IsNullOrWhiteSpace(productoOriginal)))
         {
             return null;
         }
@@ -35,6 +38,11 @@ internal sealed record OpinionParaCarga(
             puntaje = valor;
         }
 
-        return new OpinionParaCarga(registroId, opinionId, fecha, clienteId, productoId, clasificacion, puntaje);
+        return new OpinionParaCarga(registroId, opinionId, fecha, clienteId, productoId,
+            clasificacion ?? ClasificadorSentimiento.Clasificar(comentario), puntaje)
+        {
+            ClasificacionEsOriginal = clasificacion is not null,
+            TieneComentario = !string.IsNullOrWhiteSpace(comentario)
+        };
     }
 }

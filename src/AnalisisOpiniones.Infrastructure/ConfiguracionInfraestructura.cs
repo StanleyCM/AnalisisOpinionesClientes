@@ -34,11 +34,14 @@ public static class ConfiguracionInfraestructura
     public static IServiceCollection AgregarExtraccion(
         this IServiceCollection services,
         IConfiguration configuration,
-        string rutaEncuestas)
+        string? rutaEncuestas)
     {
         var cadenaConexion = ObtenerCadenaConexion(configuration);
-        services.AddSingleton<IExtractor>(new CsvExtractor(rutaEncuestas));
-        services.AddSingleton<IExtractor>(new DatabaseExtractor(cadenaConexion));
+        if (rutaEncuestas is not null)
+        {
+            services.AddSingleton<IExtractor>(new CsvExtractor(rutaEncuestas));
+            services.AddSingleton<IExtractor>(new DatabaseExtractor(cadenaConexion));
+        }
         services.AddSingleton<IExtractor>(provider => new ApiExtractor(
             provider.GetRequiredService<IHttpClientFactory>(),
             configuration.GetSection("Fuentes:ComentariosSociales"),

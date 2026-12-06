@@ -12,7 +12,7 @@ public sealed class OpinionParaCargaTests
             " c001 ", " 001 ", " Positiva ", " 4.25 ");
 
         Assert.Equal(new OpinionParaCarga(42, "W001", new DateOnly(2024, 2, 29), "C001", "001",
-            "Positiva", 4.25m), opinion);
+            "Positiva", 4.25m) { ClasificacionEsOriginal = true }, opinion);
     }
 
     [Fact]
